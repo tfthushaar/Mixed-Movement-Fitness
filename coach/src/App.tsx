@@ -1,10 +1,11 @@
-import { Building2, Dumbbell, Home, Inbox as InboxIcon, LogOut, Megaphone, Settings as SettingsIcon, Users, UsersRound, type LucideIcon } from 'lucide-react';
+import { Building2, CalendarDays, Dumbbell, Home, Inbox as InboxIcon, LogOut, Megaphone, Settings as SettingsIcon, UserPlus, Users, UsersRound, type LucideIcon } from 'lucide-react';
 import { Suspense, lazy, type ReactNode } from 'react';
 
 import { AppProvider, useApp, useRoute, useSession } from './lib/app';
 import { viewGym } from './lib/data';
 import { supabase } from './lib/supabase';
 import { Auth } from './pages/Auth';
+import Demo from './pages/Demo';
 import { Button, ConfirmHost, GymLogo, Loading, ToastHost } from './ui/ui';
 
 const HomePage = lazy(() => import('./pages/Home'));
@@ -16,6 +17,8 @@ const InboxPage = lazy(() => import('./pages/Inbox'));
 const TeamPage = lazy(() => import('./pages/Team'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const PlatformPage = lazy(() => import('./pages/Platform'));
+const SchedulePage = lazy(() => import('./pages/Schedule'));
+const TrialsPage = lazy(() => import('./pages/Trials'));
 
 interface NavItem {
   path: string;
@@ -36,10 +39,12 @@ function Shell() {
 
   const items: NavItem[] = [
     { path: '', label: 'Home', icon: Home, show: !!gym, phone: true },
+    { path: 'schedule', label: 'Schedule', icon: CalendarDays, show: !!gym, phone: true },
     { path: 'members', label: 'Members', icon: Users, show: !!gym, phone: true },
     { path: 'inbox', label: 'Inbox', icon: InboxIcon, count: waiting, show: !!gym, phone: true },
+    { path: 'trials', label: 'Trials', icon: UserPlus, show: !!gym, phone: false },
     { path: 'programs', label: 'Programs', icon: Dumbbell, show: !!gym, phone: false },
-    { path: 'feed', label: 'Feed', icon: Megaphone, show: !!gym, phone: true },
+    { path: 'feed', label: 'Feed', icon: Megaphone, show: !!gym, phone: false },
     { path: 'team', label: 'Team', icon: UsersRound, show: !!gym && isOwner, phone: false },
     { path: 'gyms', label: 'All gyms', icon: Building2, show: me.platform_admin, phone: false },
     { path: 'settings', label: 'Settings', icon: SettingsIcon, show: true, phone: true },
@@ -54,6 +59,12 @@ function Shell() {
       break;
     case 'members':
       content = route[1] ? <MemberPage id={route[1]} tab={route[2]} /> : <MembersPage />;
+      break;
+    case 'schedule':
+      content = <SchedulePage />;
+      break;
+    case 'trials':
+      content = <TrialsPage />;
       break;
     case 'programs':
       content = <ProgramsPage />;
@@ -84,7 +95,7 @@ function Shell() {
           {gym && <GymLogo name={gym.name} branding={gym.branding} size={38} />}
           <div className="grow">
             <div className="brand-name">{gym?.name ?? 'Metakai'}</div>
-            <div className="tiny faint">Metakai Coach</div>
+            <div className="tiny faint">MMF Studio · Powered by Metakai</div>
           </div>
         </div>
         {visible.map((i) => (
@@ -143,7 +154,15 @@ function Shell() {
 
 export default function App() {
   const { session, ready } = useSession();
+  const route = useRoute();
   if (!ready) return <Loading />;
+  if (route[0] === 'demo')
+    return (
+      <>
+        <Demo />
+        <ToastHost />
+      </>
+    );
   return (
     <>
       {session ? (

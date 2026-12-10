@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { loadMe, loadMembers, loadStaff } from './data';
+import { loadOfferings, loadSlots, loadStudios, type Offering, type Slot, type Studio } from './studio';
 import { flagsFor, urgency, type Flag } from './flags';
 import { usePrefs } from './prefs';
 import { supabase } from './supabase';
@@ -40,6 +41,10 @@ interface AppState {
   gym: Gym | null;
   staff: Profile[];
   members: MemberView[];
+  /** The studio: locations, programmes and the weekly timetable. */
+  studios: Studio[];
+  offerings: Offering[];
+  slots: Slot[];
   loading: boolean;
   error: string | null;
   isOwner: boolean;
@@ -76,6 +81,9 @@ export function AppProvider({ session, children }: { session: Session; children:
   const [gym, setGym] = useState<Gym | null>(null);
   const [staff, setStaff] = useState<Profile[]>([]);
   const [raw, setRaw] = useState<Member[]>([]);
+  const [studios, setStudios] = useState<Studio[]>([]);
+  const [offerings, setOfferings] = useState<Offering[]>([]);
+  const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,9 +99,12 @@ export function AppProvider({ session, children }: { session: Session; children:
       setMe(r.me);
       setGym(r.gym);
       if (r.me.role !== 'member' && r.gym) {
-        const [s, m] = await Promise.all([loadStaff(), loadMembers()]);
+        const [s, m, st, of, sl] = await Promise.all([loadStaff(), loadMembers(), loadStudios().catch(() => []), loadOfferings().catch(() => []), loadSlots().catch(() => [])]);
         setStaff(s);
         setRaw(m);
+        setStudios(st);
+        setOfferings(of);
+        setSlots(sl);
       }
       setError(null);
     } catch (e) {
@@ -120,25 +131,26 @@ export function AppProvider({ session, children }: { session: Session; children:
     apply();
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', apply);
-    document.title = gym ? `${gym.name} · Metakai Coach` : 'Metakai Coach';
+    document.title = gym ? `${gym.name} · MMF Studio` : 'MMF Studio';
     return () => mq.removeEventListener('change', apply);
   }, [gym, prefs.theme]);
 
+  const emsProgrammes = useMemo(() => offerings.filter((o) => o.kind === 'ems').map((o) => o.name), [offerings]);
   const members = useMemo<MemberView[]>(
     () =>
       raw.map((m) => {
-        const flags = flagsFor(m, prefs.rules);
+        const flags = flagsFor(m, prefs.rules, Date.now(), emsProgrammes);
         return { ...m, flags, urgency: urgency(flags), name: m.profile.display_name || m.summary?.profile?.name || 'Member' };
       }),
-    [raw, prefs.rules],
+    [raw, prefs.rules, emsProgrammes],
   );
 
   const value = useMemo<AppState | null>(
     () =>
       me
-        ? { session, me, gym, staff, members, loading, error, isOwner: me.role === 'owner', refresh, refreshGym, setGym }
+        ? { session, me, gym, staff, members, studios, offerings, slots, loading, error, isOwner: me.role === 'owner', refresh, refreshGym, setGym }
         : null,
-    [session, me, gym, staff, members, loading, error, refresh, refreshGym],
+    [session, me, gym, staff, members, studios, offerings, slots, loading, error, refresh, refreshGym],
   );
 
   if (!value) return <>{children({ me: null, error })}</>;

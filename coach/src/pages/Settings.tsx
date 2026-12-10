@@ -12,6 +12,7 @@ import { LogoPicker } from '../ui/logo';
 import { ShareLink } from '../ui/share';
 import { Button, Card, Chips, Field, Input, PageHead, TextArea, confirmAction, useAction } from '../ui/ui';
 import { ColorChoice, PhonePreview } from './Auth';
+import { StudioSettings } from './StudioSettings';
 
 const RULES: { key: keyof Rules; label: string; unit: string }[] = [
   { key: 'inactiveDays', label: 'Quiet after', unit: 'days without logging' },
@@ -160,6 +161,29 @@ export default function Settings() {
     <>
       <PageHead eyebrow={gym?.name} title="Settings" />
       <div className="stack">
+        {gym && (
+          <Card title="More" className="phone-only" flush>
+            <div className="list">
+              {[
+                ['feed', 'Feed', 'News, events and competitions'],
+                ['trials', 'Trial requests', 'People asking for a free session'],
+                ['programs', 'Programs', 'Workout plans for members'],
+                ...(isOwner ? [['team', 'Team', 'Trainers and their logins']] : []),
+                ...(me.platform_admin ? [['gyms', 'All gyms', 'Platform admin']] : []),
+              ].map(([path, label, detail]) => (
+                <a key={path} className="list-row" href={`#/${path}`}>
+                  <span className="grow">
+                    <span className="strong" style={{ display: 'block' }}>
+                      {label}
+                    </span>
+                    <span className="small muted">{detail}</span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          </Card>
+        )}
+        {gym && isOwner && <StudioSettings />}
         {gym && isOwner && <GymSettings />}
 
         <div className="grid wide">

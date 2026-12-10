@@ -3,13 +3,14 @@ import { useMemo, useState } from 'react';
 
 import { go, useApp, type MemberView } from '../lib/app';
 import { daysSince } from '../lib/flags';
-import { ago, num, signed } from '../lib/format';
+import { ago, num, shortDate, signed } from '../lib/format';
+import { clock } from '../lib/studio';
 import { COLUMNS, usePrefs, type Column } from '../lib/prefs';
 import { joinLink } from '../lib/supabase';
 import { ShareLink } from '../ui/share';
 import { Avatar, Card, Chips, Empty, Input, Loading, PageHead, StatusBadge } from '../ui/ui';
 
-type Filter = 'all' | 'attention' | 'mine' | 'unassigned' | 'quiet';
+type Filter = 'all' | 'attention' | 'mine' | 'unassigned' | 'quiet' | 'renewals';
 type Sort = 'urgency' | 'name' | 'active';
 
 function cell(m: MemberView, c: Column, coachName: (id: string | null | undefined) => string) {
@@ -49,8 +50,14 @@ function cell(m: MemberView, c: Column, coachName: (id: string | null | undefine
   }
 }
 
+const nextLabel = (iso: string | null) => (iso ? `${new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(iso)}` : '—');
+const RENEWAL = ['nopack', 'packlow', 'packends'];
+
 export default function Members() {
-  const { me, gym, members, staff, loading, isOwner } = useApp();
+  const { me, gym, members, staff, studios, loading, isOwner } = useApp();
+  const [studio, setStudio] = useState('');
+  const studioOn = studios.length > 0;
+  const studioName = (id: string | null | undefined) => studios.find((x) => x.id === id)?.name ?? '—';
   const prefs = usePrefs();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -65,15 +72,17 @@ export default function Members() {
         if (filter === 'attention') return m.urgency > 0;
         if (filter === 'mine') return m.link?.trainer_id === me.id;
         if (filter === 'unassigned') return !m.link?.trainer_id;
-        if (filter === 'quiet') return (daysSince(m.summary?.lastActiveAt ?? null) ?? 99) >= prefs.rules.inactiveDays;
+        if (filter === 'quiet') return studioOn ? m.flags.some((f) => f.id === 'nosession' || f.id === 'nobooking') : (daysSince(m.summary?.lastActiveAt ?? null) ?? 99) >= prefs.rules.inactiveDays;
+        if (filter === 'renewals') return m.flags.some((f) => RENEWAL.includes(f.id));
         return true;
       })
+      .filter((m) => !studio || m.studio?.studio_id === studio)
       .sort((a, b) => {
         if (sort === 'name') return a.name.localeCompare(b.name);
-        if (sort === 'active') return (b.summary?.lastActiveAt ?? '').localeCompare(a.summary?.lastActiveAt ?? '');
+        if (sort === 'active') return (b.studio?.last_attended ?? b.summary?.lastActiveAt ?? '').localeCompare(a.studio?.last_attended ?? a.summary?.lastActiveAt ?? '');
         return b.urgency - a.urgency || a.name.localeCompare(b.name);
       });
-  }, [members, q, filter, sort, me.id, prefs.rules.inactiveDays]);
+  }, [members, q, filter, sort, studio, studioOn, me.id, prefs.rules.inactiveDays]);
 
   if (loading) return <Loading />;
   const cols = COLUMNS.filter((c) => prefs.columns.includes(c.id) && (c.id !== 'coach' || staff.length > 1));
@@ -84,7 +93,7 @@ export default function Members() {
       {members.length === 0 ? (
         <Card>
           <Empty title="No members yet">Send your gym link. Members who join appear here with their progress.</Empty>
-          {gym && <ShareLink url={joinLink(gym.join_code)} title={`Join ${gym.name}`} message={`Join ${gym.name} on Metakai:`} />}
+          {gym && <ShareLink url={joinLink(gym.join_code)} title={`Join ${gym.name}`} message={`Join ${gym.name}:`} />}
         </Card>
       ) : (
         <div className="stack">
@@ -99,18 +108,31 @@ export default function Members() {
               <option value="name">Name</option>
             </select>
           </div>
-          <Chips<Filter>
-            label="Show"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { id: 'all', label: `All ${members.length}` },
-              { id: 'attention', label: 'Needs attention' },
-              ...(isOwner ? [] : [{ id: 'mine' as Filter, label: 'Mine' }]),
-              { id: 'unassigned', label: 'Unassigned' },
-              { id: 'quiet', label: 'Quiet' },
-            ]}
-          />
+          <div className="row wrap" style={{ gap: 8 }}>
+            {studios.length > 1 && (
+              <select className="input" style={{ width: 'auto' }} value={studio} onChange={(e) => setStudio(e.target.value)} aria-label="Studio">
+                <option value="">All studios</option>
+                {studios.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Chips<Filter>
+              label="Show"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { id: 'all', label: `All ${members.length}` },
+                { id: 'attention', label: 'Needs attention' },
+                ...(studioOn ? [{ id: 'renewals' as Filter, label: 'Renewals due' }] : []),
+                ...(isOwner ? [] : [{ id: 'mine' as Filter, label: 'Mine' }]),
+                { id: 'unassigned', label: 'Unassigned' },
+                { id: 'quiet', label: studioOn ? 'Not training' : 'Quiet' },
+              ]}
+            />
+          </div>
 
           <div className="card flush members-table">
             <div className="table-wrap">
@@ -118,9 +140,19 @@ export default function Members() {
                 <thead>
                   <tr>
                     <th>Member</th>
-                    {cols.map((c) => (
-                      <th key={c.id}>{c.label}</th>
-                    ))}
+                    {studioOn ? (
+                      <>
+                        {studios.length > 1 && <th>Studio</th>}
+                        <th>Programmes</th>
+                        <th className="num">Sessions left</th>
+                        <th>Next session</th>
+                        <th>Last session</th>
+                        {staff.length > 1 && <th>Coach</th>}
+                        <th>Needs</th>
+                      </>
+                    ) : (
+                      cols.map((c) => <th key={c.id}>{c.label}</th>)
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -133,11 +165,23 @@ export default function Members() {
                           {(m.unread > 0 || m.openCheckins > 0) && <span className="count-pill">{m.unread + m.openCheckins}</span>}
                         </a>
                       </td>
-                      {cols.map((c) => (
-                        <td key={c.id} className={['calories', 'sessions', 'readiness'].includes(c.id) ? 'tabular' : undefined}>
-                          {cell(m, c.id, coachName)}
-                        </td>
-                      ))}
+                      {studioOn ? (
+                        <>
+                          {studios.length > 1 && <td>{studioName(m.studio?.studio_id)}</td>}
+                          <td className="small">{m.studio?.programmes.join(', ') || '—'}</td>
+                          <td className="num tabular">{m.studio ? (m.studio.has_active_pack ? m.studio.sessions_left : 'No pack') : '—'}</td>
+                          <td className="small">{nextLabel(m.studio?.next_session ?? null)}</td>
+                          <td className="small">{m.studio?.last_attended ? ago(m.studio.last_attended) : '—'}</td>
+                          {staff.length > 1 && <td className="small">{coachName(m.link?.trainer_id)}</td>}
+                          <td>{cell(m, 'flags', coachName)}</td>
+                        </>
+                      ) : (
+                        cols.map((c) => (
+                          <td key={c.id} className={['calories', 'sessions', 'readiness'].includes(c.id) ? 'tabular' : undefined}>
+                            {cell(m, c.id, coachName)}
+                          </td>
+                        ))
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -154,7 +198,9 @@ export default function Members() {
                   <div className="grow">
                     <div className="strong">{m.name}</div>
                     <div className="small muted truncate">
-                      {[m.summary?.goal?.title, ago(m.summary?.lastActiveAt ?? null)].filter(Boolean).join(' · ')}
+                      {studioOn && m.studio
+                        ? [m.studio.programmes[0], m.studio.has_active_pack ? `${m.studio.sessions_left} left` : 'no pack', m.studio.next_session ? `next ${shortDate(m.studio.next_session)}` : null].filter(Boolean).join(' · ')
+                        : [m.summary?.goal?.title, ago(m.summary?.lastActiveAt ?? null)].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                   <ChevronRight size={18} className="faint" />

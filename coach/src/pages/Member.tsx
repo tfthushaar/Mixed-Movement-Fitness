@@ -1,10 +1,11 @@
-import { ArrowLeft, KeyRound, Sparkles, UserMinus } from 'lucide-react';
+import { ArrowLeft, KeyRound, MessageCircle, Phone, Sparkles, UserMinus } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 
 import { go, useApp, type MemberView } from '../lib/app';
 import { ai, assignTrainer, removeMember, resetPassword } from '../lib/data';
 import { addDays, ago, num, shortDate, signed, todayKey } from '../lib/format';
 import { ColumnChart, LineChart } from '../ui/charts';
+import { conditionLabel, whatsapp } from '../lib/studio';
 import { Avatar, Button, Card, Empty, Field, Input, Loading, Modal, Select, Stat, StatusBadge, Tabs, confirmAction, useAction } from '../ui/ui';
 
 const FoodTab = lazy(() => import('./member/Food'));
@@ -15,16 +16,38 @@ const PlanTab = lazy(() => import('./member/Plan'));
 const TargetsTab = lazy(() => import('./member/Targets'));
 const MessagesTab = lazy(() => import('./member/Messages'));
 const NotesTab = lazy(() => import('./member/Notes'));
+const SessionsTab = lazy(() => import('./member/Sessions'));
+const ProgressTab = lazy(() => import('./member/Progress'));
+const HealthTab = lazy(() => import('./member/Health'));
 
-type Tab = 'overview' | 'food' | 'training' | 'body' | 'checkins' | 'plan' | 'targets' | 'messages' | 'notes';
+type Tab = 'overview' | 'sessions' | 'progress' | 'health' | 'food' | 'training' | 'body' | 'checkins' | 'plan' | 'targets' | 'messages' | 'notes';
 
 const SHARE_LABEL: Record<string, string> = { nutrition: 'Food', body: 'Body', training: 'Training', recovery: 'Recovery', habits: 'Habits', health: 'Health' };
 
 /** What AI needs for a brief: the member's summary without identifying details. */
 export function briefInput(m: MemberView) {
   const s = m.summary;
-  if (!s) return null;
+  const o = m.studio;
+  const studio = o
+    ? {
+        programmes: o.programmes,
+        sessionsAttendedLast28Days: o.attended_28,
+        noShowsLast28Days: o.no_shows_28,
+        lateCancellationsLast28Days: o.late_cancels_28,
+        sessionsBooked: o.booked_upcoming,
+        lastSession: o.last_attended,
+        nextSession: o.next_session,
+        sessionsLeftInPack: o.has_active_pack ? o.sessions_left : null,
+        packEnds: o.pack_expires_on,
+        lastAssessment: o.last_assessment,
+        conditions: o.conditions,
+        walkingAid: o.mobility_aid,
+        painLastSession: o.pain_last,
+      }
+    : null;
+  if (!s) return studio ? { firstName: m.name.split(' ')[0], studio, flags: m.flags.map((f) => f.label) } : null;
   return {
+    studio,
     firstName: m.name.split(' ')[0],
     profile: s.profile ? { sex: s.profile.sex, age: s.profile.age, heightCm: s.profile.heightCm, experience: s.profile.experience } : null,
     goal: s.goal,
@@ -39,16 +62,77 @@ export function briefInput(m: MemberView) {
   };
 }
 
-function Overview({ m }: { m: MemberView }) {
-  const s = m.summary;
+/** A short AI read of the member: studio sessions, packs and health, and app data where there is some. */
+function BriefCard({ m }: { m: MemberView }) {
   const [brief, setBrief] = useState<{ status: string; headline: string; wins: string[]; concerns: string[]; actions: string[] } | null>(null);
   const { busy, run } = useAction();
+  return (
+    <Card
+      title="AI brief"
+      action={
+        <Button size="sm" variant="secondary" icon={Sparkles} loading={busy === 'brief'} onClick={() => run('brief', async () => setBrief(await ai('brief', { member: briefInput(m) })))}>
+          {brief ? 'Refresh' : 'Write a brief'}
+        </Button>
+      }
+    >
+      {brief ? (
+        <div className="stack tight">
+          <div className="row">
+            <StatusBadge severity={brief.status === 'on_track' ? 'good' : brief.status === 'off_track' ? 'critical' : 'warning'}>{brief.status === 'on_track' ? 'On track' : brief.status === 'off_track' ? 'Off track' : 'Watch'}</StatusBadge>
+            <span className="strong">{brief.headline}</span>
+          </div>
+          {[
+            ['Going well', brief.wins],
+            ['Needs attention', brief.concerns],
+            ['Next steps', brief.actions],
+          ].map(([label, items]) =>
+            (items as string[])?.length ? (
+              <div key={label as string}>
+                <div className="eyebrow">{label as string}</div>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {(items as string[]).map((t, i) => (
+                    <li key={i}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+          <div className="tiny faint">Written by AI from the shared numbers. Check before acting.</div>
+        </div>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>
+          A short read of the last few weeks: what’s going well, what needs attention and what to do next.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Overview({ m }: { m: MemberView }) {
+  const s = m.summary;
   const days = s?.days ?? [];
   const today = todayKey();
   const window42 = useMemo(() => Array.from({ length: 42 }, (_, i) => addDays(today, i - 41)), [today]);
   const byDay = useMemo(() => new Map(days.map((d) => [d.d, d])), [days]);
 
-  if (!s) return <Empty title="Nothing yet">Data appears here once the member opens the app and logs something.</Empty>;
+  const o = m.studio;
+  const studioTiles = o ? (
+    <div className="grid tiles">
+      <Stat label="Sessions left" value={o.has_active_pack ? String(o.sessions_left) : 'No pack'} delta={o.pack_expires_on ? `use by ${shortDate(o.pack_expires_on)}` : undefined} />
+      <Stat label="Next session" value={o.next_session ? new Date(o.next_session).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'None booked'} delta={o.next_session ? new Date(o.next_session).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : undefined} />
+      <Stat label="Attended, 4 weeks" value={String(o.attended_28)} delta={[o.no_shows_28 ? `${o.no_shows_28} no-show${o.no_shows_28 > 1 ? 's' : ''}` : null, o.late_cancels_28 ? `${o.late_cancels_28} late cancel${o.late_cancels_28 > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ') || undefined} />
+      <Stat label="Last assessment" value={o.last_assessment ? shortDate(o.last_assessment) : 'Not yet'} />
+      {(o.conditions.length > 0 || (o.mobility_aid && o.mobility_aid !== 'none')) && <Stat label="Health" value={o.conditions.length ? o.conditions.map(conditionLabel).join(', ') : 'No conditions'} delta={o.mobility_aid && o.mobility_aid !== 'none' ? `uses a ${o.mobility_aid}` : undefined} />}
+    </div>
+  ) : null;
+  if (!s && !o) return <Empty title="Nothing yet">Data appears here once the member opens the app and logs something.</Empty>;
+  if (!s)
+    return (
+      <div className="stack">
+        {studioTiles}
+        <BriefCard m={m} />
+      </div>
+    );
   const weeks = Array.from({ length: 6 }, (_, w) => {
     const end = addDays(today, -7 * (5 - w));
     const start = addDays(end, -6);
@@ -60,6 +144,7 @@ function Overview({ m }: { m: MemberView }) {
 
   return (
     <div className="stack">
+      {studioTiles}
       <div className="grid tiles">
         {s.body && <Stat label="Trend weight" value={s.body.currentKg != null ? `${num(s.body.currentKg, 1)} kg` : '—'} delta={`${signed(s.body.weeklyChange, 2)} kg/week${s.body.plannedWeeklyKg != null ? ` · plan ${signed(s.body.plannedWeeklyKg, 2)}` : ''}`} />}
         {s.goal && <Stat label="Goal" value={s.goal.title} delta={[s.goal.targetKg ? `${num(s.goal.targetKg, 1)} kg` : null, s.goal.etaDate ? `by ${shortDate(s.goal.etaDate)}` : null].filter(Boolean).join(' · ') || undefined} />}
@@ -69,44 +154,7 @@ function Overview({ m }: { m: MemberView }) {
         {s.recovery && <Stat label="Readiness" value={s.recovery.readinessAvg7 != null ? num(s.recovery.readinessAvg7) : '—'} delta={s.recovery.sleepAvg7 != null ? `sleep ${num(s.recovery.sleepAvg7, 1)} h` : undefined} />}
       </div>
 
-      <Card
-        title="AI brief"
-        action={
-          <Button size="sm" variant="secondary" icon={Sparkles} loading={busy === 'brief'} onClick={() => run('brief', async () => setBrief(await ai('brief', { member: briefInput(m) })))}>
-            {brief ? 'Refresh' : 'Write a brief'}
-          </Button>
-        }
-      >
-        {brief ? (
-          <div className="stack tight">
-            <div className="row">
-              <StatusBadge severity={brief.status === 'on_track' ? 'good' : brief.status === 'off_track' ? 'critical' : 'warning'}>{brief.status === 'on_track' ? 'On track' : brief.status === 'off_track' ? 'Off track' : 'Watch'}</StatusBadge>
-              <span className="strong">{brief.headline}</span>
-            </div>
-            {[
-              ['Going well', brief.wins],
-              ['Needs attention', brief.concerns],
-              ['Next steps', brief.actions],
-            ].map(([label, items]) =>
-              (items as string[])?.length ? (
-                <div key={label as string}>
-                  <div className="eyebrow">{label as string}</div>
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    {(items as string[]).map((t, i) => (
-                      <li key={i}>{t}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null,
-            )}
-            <div className="tiny faint">Written by AI from the shared numbers. Check before acting.</div>
-          </div>
-        ) : (
-          <p className="muted small" style={{ margin: 0 }}>
-            A short read of the last few weeks: what’s going well, what needs attention and what to do next.
-          </p>
-        )}
-      </Card>
+      <BriefCard m={m} />
 
       <div className="grid wide">
         {s.body && (
@@ -193,14 +241,16 @@ export default function Member({ id, tab }: { id: string; tab?: string }) {
 
   const s = m.summary;
   const setTab = (t: Tab) => go(`members/${id}/${t}`);
+  const uses = (mod: string) => !s || s.modules.includes(mod);
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
+    ...(m.studio ? [{ id: 'sessions' as Tab, label: 'Sessions' }, { id: 'progress' as Tab, label: 'Progress' }, { id: 'health' as Tab, label: 'Health' }] : []),
     { id: 'messages', label: 'Messages', count: m.unread },
     { id: 'checkins', label: 'Check-ins', count: m.openCheckins },
     { id: 'plan', label: 'Plan' },
-    { id: 'targets', label: 'Targets' },
-    ...(s?.shared.includes('nutrition') ? [{ id: 'food' as Tab, label: 'Food' }] : []),
-    ...(s?.shared.includes('training') ? [{ id: 'training' as Tab, label: 'Training' }] : []),
+    ...(uses('food') ? [{ id: 'targets' as Tab, label: 'Targets' }] : []),
+    ...(s?.shared.includes('nutrition') && uses('food') ? [{ id: 'food' as Tab, label: 'Food' }] : []),
+    ...(s?.shared.includes('training') && uses('workouts') ? [{ id: 'training' as Tab, label: 'Training' }] : []),
     ...(s?.shared.includes('body') ? [{ id: 'body' as Tab, label: 'Body' }] : []),
     { id: 'notes', label: 'Notes' },
   ];
@@ -238,6 +288,16 @@ export default function Member({ id, tab }: { id: string; tab?: string }) {
           </div>
         </div>
         <div className="row wrap">
+          {m.studio?.phone && (
+            <>
+              <a className="btn secondary sm" href={`tel:+91${m.studio.phone}`}>
+                <Phone size={15} /> Call
+              </a>
+              <a className="btn secondary sm" href={whatsapp(m.studio.phone, `Hi ${m.name.split(' ')[0]}, `)} target="_blank" rel="noreferrer">
+                <MessageCircle size={15} /> WhatsApp
+              </a>
+            </>
+          )}
           {isOwner && staff.length > 1 && (
             <Select aria-label="Coach" value={m.link?.trainer_id ?? ''} style={{ width: 'auto' }} onChange={(e) => run('assign', async () => {
               await assignTrainer(id, e.target.value || null);
@@ -272,6 +332,9 @@ export default function Member({ id, tab }: { id: string; tab?: string }) {
       <Tabs value={current} tabs={tabs} onChange={setTab} />
       <Suspense fallback={<Loading />}>
         {current === 'overview' && <Overview m={m} />}
+        {current === 'sessions' && <SessionsTab m={m} />}
+        {current === 'progress' && <ProgressTab m={m} />}
+        {current === 'health' && <HealthTab m={m} />}
         {current === 'food' && <FoodTab m={m} />}
         {current === 'training' && <TrainingTab m={m} />}
         {current === 'body' && <BodyTab m={m} />}

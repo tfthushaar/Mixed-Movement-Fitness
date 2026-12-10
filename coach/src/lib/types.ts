@@ -1,4 +1,5 @@
 /** Shapes of the platform's data, as the dashboard reads them. */
+import type { Overview } from './studio';
 
 export type Role = 'owner' | 'trainer' | 'member';
 
@@ -17,7 +18,8 @@ export interface Gym {
   join_code: string;
   city: string | null;
   branding: Branding;
-  features: { modules?: string[] };
+  features: { modules?: string[]; booking?: Partial<import('./studio').BookingRules> };
+  is_demo?: boolean;
   trainers_see_all: boolean;
   privacy_contact: string | null;
   suspended: boolean;
@@ -111,6 +113,8 @@ export interface Member {
   /** Messages from the member nobody has read. */
   unread: number;
   coachTargets: CoachTargets | null;
+  /** Sessions, packs, assessments and health flags at the studio. */
+  studio: Overview | null;
 }
 
 export interface ProgramItem {

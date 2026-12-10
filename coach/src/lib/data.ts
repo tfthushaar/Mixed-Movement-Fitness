@@ -1,4 +1,5 @@
 import { callFn, must, supabase } from './supabase';
+import { loadOverview, type Overview } from './studio';
 import type { BoardRow, Checkin, CoachTargets, Gym, Member, MemberLink, MemberRow, Message, Metric, Note, Post, Profile, Program, Summary } from './types';
 
 /** Every read and write the dashboard makes. Row level security limits each to the person's own gym. */
@@ -20,17 +21,20 @@ export async function loadStaff(): Promise<Profile[]> {
 
 /** Members of the gym, with their link, summary, open check-ins, unread messages and coach targets. */
 export async function loadMembers(): Promise<Member[]> {
-  const [profiles, links, summaries, checkins, unread, targets] = await Promise.all([
+  const [profiles, links, summaries, checkins, unread, targets, overview] = await Promise.all([
     must(supabase.from('profiles').select('*').eq('role', 'member').order('created_at', { ascending: false })) as Promise<Profile[]>,
     must(supabase.from('members').select('*')) as Promise<MemberLink[]>,
     must(supabase.from('member_summaries').select('member_id, data, updated_at')) as Promise<{ member_id: string; data: Summary; updated_at: string }[]>,
     must(supabase.from('checkins').select('member_id').is('reply', null)) as Promise<{ member_id: string }[]>,
     must(supabase.from('messages').select('member_id, sender_id').is('read_at', null)) as Promise<{ member_id: string; sender_id: string }[]>,
     must(supabase.from('coach_targets').select('*')) as Promise<CoachTargets[]>,
+    // Studio data: an older gym without it still loads.
+    loadOverview().catch(() => [] as Overview[]),
   ]);
   const link = new Map(links.map((l) => [l.member_id, l]));
   const summary = new Map(summaries.map((s) => [s.member_id, s]));
   const target = new Map(targets.map((t) => [t.member_id, t]));
+  const studio = new Map(overview.map((o) => [o.member_id, o]));
   const count = (rows: { member_id: string }[], id: string) => rows.filter((r) => r.member_id === id).length;
   // A member is the coach's to see when their link row is readable (owners and see-all trainers read
   // every link; other trainers only their own members'). The same rule the database applies.
@@ -43,6 +47,7 @@ export async function loadMembers(): Promise<Member[]> {
     // Only the member's own messages count as unread for the coach.
     unread: unread.filter((u) => u.member_id === p.id && u.sender_id === p.id).length,
     coachTargets: target.get(p.id) ?? null,
+    studio: studio.get(p.id) ?? null,
   }));
 }
 
@@ -172,4 +177,4 @@ export const setSuspended = (gym: string, value: boolean) => must(supabase.rpc('
 
 /* ---------------- AI ---------------- */
 
-export const ai = <T>(task: 'brief' | 'checkin_reply' | 'program' | 'priorities', input: Record<string, unknown>) => callFn<{ result: T }>('ai', { task, input }).then((r) => r.result);
+export const ai = <T>(task: 'brief' | 'checkin_reply' | 'program' | 'priorities' | 'assessment_note' | 'day_prep' | 'studio_pulse', input: Record<string, unknown>) => callFn<{ result: T }>('ai', { task, input }).then((r) => r.result);

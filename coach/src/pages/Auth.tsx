@@ -282,5 +282,12 @@ function Register({ onBack }: { onBack: () => void }) {
 
 export function Auth() {
   const [mode, setMode] = useState<'signin' | 'register'>(window.location.hash.includes('register') ? 'register' : 'signin');
-  return <div className="auth">{mode === 'signin' ? <SignIn onRegister={() => setMode('register')} /> : <Register onBack={() => setMode('signin')} />}</div>;
+  return (
+    <div className="auth">
+      {mode === 'signin' ? <SignIn onRegister={() => setMode('register')} /> : <Register onBack={() => setMode('signin')} />}
+      <a className="small" href="#/demo" style={{ marginTop: 16 }}>
+        Try the demo
+      </a>
+    </div>
+  );
 }

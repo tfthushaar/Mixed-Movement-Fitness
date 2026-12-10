@@ -2,7 +2,8 @@
 //
 // Members (through the app's AI router): understand a meal typed in their own words or shown in a
 // photo, recipe ideas and the short weekly notes. Staff (dashboard): a member brief, a draft reply to
-// a check-in, a program from one sentence, and who needs attention today.
+// a check-in, a program from one sentence, who needs attention today, an assessment note for the
+// member, notes to prepare the day's sessions, and the studio's week for the owner.
 import { admin, caller } from '../_shared/accounts.ts';
 import { Problem, serve, str } from '../_shared/http.ts';
 
@@ -106,6 +107,42 @@ Rest is in seconds.`,
       '{"name":"...","notes":"one or two lines on how to progress","days":[{"name":"Day name","weekdays":[1],"items":[{"exercise":"Exercise name","sets":3,"repMin":8,"repMax":12,"restS":90,"note":""}]}]}',
     temperature: 0.4,
     maxTokens: 2600,
+  }),
+  assessment_note: (i) => ({
+    system: `${COACH}
+You write the short progress note a member reads in their gym's app after an assessment. Write to the
+member by first name, warm and specific, 40 to 90 words. Lead with the clearest improvement in plain
+numbers ("from 8 to 12"). For seniors, say what it means in daily life (stairs, getting up, steadier).
+For rehab, mention pain and movement, never promise a timeline. If something got worse, say it kindly
+and what you'll do about it. No medical claims. End with one clear focus for the next weeks.`,
+    user: `Member: ${str(i.firstName, 40)}. Tests: ${str(i.template, 40)}. Programmes: ${clip(i.programmes, 300)}.
+Health conditions: ${clip(i.conditions, 300)}. Coach's private notes: ${str(i.coachNotes, 600) || 'none'}.
+Results (first = starting point, previous = last assessment, now = today; better says which way is improvement):
+${clip(i.results, 4000)}`,
+    shapeHint: '{"summary":"..."}',
+    temperature: 0.5,
+  }),
+  day_prep: (i) => ({
+    system: `${COACH}
+You help a trainer prepare for their sessions today at a studio. For each session and each person
+booked, give one short, practical line: what to watch or adjust (pain trend, health conditions,
+walking aid, EMS intensity to aim for, first session, pack nearly used up so mention renewal).
+Skip people with nothing to note. Keep every line under 18 words.`,
+    user: `Today's sessions with who is booked and what we know about them (JSON): ${clip(i.sessions, 14000)}`,
+    shapeHint: '{"headline":"one sentence about the day","sessions":[{"time":"7:30 AM","programme":"...","notes":[{"name":"...","note":"..."}]}]}',
+    temperature: 0.3,
+    maxTokens: 2400,
+  }),
+  studio_pulse: (i) => ({
+    system: `${COACH}
+You advise the owner of a fitness studio in India on running the business. From the numbers, give the
+4 most useful, specific observations with the action to take, most valuable first: filling empty
+batches or adding sessions where there are waitlists, renewals due (money at stake), members drifting
+away, no-shows, trainer workload, trial requests waiting. Use the real names, times and numbers given.`,
+    user: `Studio numbers (JSON): ${clip(i.stats, 14000)}`,
+    shapeHint: '{"headline":"one sentence","insights":[{"title":"short","detail":"one or two sentences with numbers","action":"what to do this week"}]}',
+    temperature: 0.3,
+    maxTokens: 2000,
   }),
   priorities: (i) => ({
     system: COACH,

@@ -10,7 +10,8 @@ import { LOGO_PNG_BASE64 } from './logo.ts';
 const CODE = 'mmf-demo';
 const GYM_ID = 'dec0de00-0000-4000-a000-00000000a001';
 const uid = (n: number) => `dec0de00-0000-4000-a000-${n.toString(16).padStart(12, '0')}`;
-const memberEmail = (n: number) => `mmf-demo-${n}@example.com`;
+/** Members sign in with their phone; demo members get numbers no one owns (90000 10101 and up). */
+const memberEmail = (n: number) => `9190000${String(10000 + n)}@phone.metakai.app`;
 
 function password(): string {
   const p = Deno.env.get('DEMO_PASSWORD') ?? '';
@@ -492,9 +493,11 @@ async function ensureAccounts(db: SupabaseClient) {
     ...MEMBERS.map((m) => ({ id: uid(m.n), email: memberEmail(m.n), name: m.name })),
   ];
   for (const p of people) {
-    const { error } = await db.auth.admin.createUser({ id: p.id, email: p.email, password: pw, email_confirm: true, user_metadata: { name: p.name } });
-    if (error && !/already|exists|registered/i.test(error.message)) throw error;
-    if (error) await db.auth.admin.updateUserById(p.id, { password: pw });
+    const { data: found } = await db.auth.admin.getUserById(p.id);
+    const { error } = found?.user
+      ? await db.auth.admin.updateUserById(p.id, { email: p.email, password: pw, email_confirm: true, user_metadata: { name: p.name } })
+      : await db.auth.admin.createUser({ id: p.id, email: p.email, password: pw, email_confirm: true, user_metadata: { name: p.name } });
+    if (error) throw new Error(`demo account ${p.email}: ${error.message}`);
   }
 }
 
