@@ -21,7 +21,8 @@ should see a doctor or physiotherapist. Use kilograms and kcal. Respond with JSO
 
 /** For tasks that read a studio's own records: say only what the records say. */
 const FACTS = `Use only the facts and numbers in the data given. Never invent prices, revenue, discounts,
-history, medical details or advice the data doesn't support. If the data shows nothing worth saying, say less.`;
+history, medical details or advice the data doesn't support. If the data shows nothing worth saying, say less.
+Write in plain words: never quote the data's field names.`;
 
 interface ChatInput {
   system: string;
