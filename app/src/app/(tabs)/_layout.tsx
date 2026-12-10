@@ -27,7 +27,7 @@ type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tab
 
 /** Hidden tabs, plus Book until the person is in a gym. */
 function useTabsHidden(): TabName[] {
-  const hidden = useTabsHidden();
+  const hidden = useHiddenTabs();
   const inGym = useGym((s) => s.account != null && s.gym != null);
   return inGym || hidden.includes('book') ? hidden : [...hidden, 'book'];
 }

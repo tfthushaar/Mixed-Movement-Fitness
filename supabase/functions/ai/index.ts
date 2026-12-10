@@ -19,6 +19,10 @@ Be practical, specific and brief. Use plain words a beginner understands. Never 
 conditions: if something sounds like pain, injury, an eating disorder or a health risk, say the person
 should see a doctor or physiotherapist. Use kilograms and kcal. Respond with JSON only.`;
 
+/** For tasks that read a studio's own records: say only what the records say. */
+const FACTS = `Use only the facts and numbers in the data given. Never invent prices, revenue, discounts,
+history, medical details or advice the data doesn't support. If the data shows nothing worth saying, say less.`;
+
 interface ChatInput {
   system: string;
   user: string;
@@ -114,7 +118,8 @@ You write the short progress note a member reads in their gym's app after an ass
 member by first name, warm and specific, 40 to 90 words. Lead with the clearest improvement in plain
 numbers ("from 8 to 12"). For seniors, say what it means in daily life (stairs, getting up, steadier).
 For rehab, mention pain and movement, never promise a timeline. If something got worse, say it kindly
-and what you'll do about it. No medical claims. End with one clear focus for the next weeks.`,
+and what you'll do about it. No medical claims. End with one clear focus for the next weeks.
+${FACTS}`,
     user: `Member: ${str(i.firstName, 40)}. Tests: ${str(i.template, 40)}. Programmes: ${clip(i.programmes, 300)}.
 Health conditions: ${clip(i.conditions, 300)}. Coach's private notes: ${str(i.coachNotes, 600) || 'none'}.
 Results (first = starting point, previous = last assessment, now = today; better says which way is improvement):
@@ -126,8 +131,11 @@ ${clip(i.results, 4000)}`,
     system: `${COACH}
 You help a trainer prepare for their sessions today at a studio. For each session and each person
 booked, give one short, practical line: what to watch or adjust (pain trend, health conditions,
-walking aid, EMS intensity to aim for, first session, pack nearly used up so mention renewal).
-Skip people with nothing to note. Keep every line under 18 words.`,
+walking aid, first session, pack nearly used up so mention renewal). Mention EMS only in an EMS
+session (kind "ems"). Someone in an EMS session who is not cleared must not do EMS until a trainer
+clears them: say exactly that, never an intensity. Skip people with nothing to note. Keep every line
+under 18 words.
+${FACTS}`,
     user: `Today's sessions with who is booked and what we know about them (JSON): ${clip(i.sessions, 14000)}`,
     shapeHint: '{"headline":"one sentence about the day","sessions":[{"time":"7:30 AM","programme":"...","notes":[{"name":"...","note":"..."}]}]}',
     temperature: 0.3,
@@ -138,7 +146,9 @@ Skip people with nothing to note. Keep every line under 18 words.`,
 You advise the owner of a fitness studio in India on running the business. From the numbers, give the
 4 most useful, specific observations with the action to take, most valuable first: filling empty
 batches or adding sessions where there are waitlists, renewals due (money at stake), members drifting
-away, no-shows, trainer workload, trial requests waiting. Use the real names, times and numbers given.`,
+away, no-shows, trainer workload, trial requests waiting. Use the real names, times and numbers given,
+and say which period a number covers (this week or the last 28 days).
+${FACTS}`,
     user: `Studio numbers (JSON): ${clip(i.stats, 14000)}`,
     shapeHint: '{"headline":"one sentence","insights":[{"title":"short","detail":"one or two sentences with numbers","action":"what to do this week"}]}',
     temperature: 0.3,
@@ -149,6 +159,7 @@ away, no-shows, trainer workload, trial requests waiting. Use the real names, ti
     user: `These are a gym's members with their recent numbers and the warning signs the dashboard found.
 Pick up to 6 members the trainer should contact today, most important first, each with the reason in a few
 words and one concrete thing to say or do. Prefer members who are slipping over ones doing fine.
+${FACTS}
 Members (JSON): ${clip(i.members, 16000)}`,
     shapeHint: '{"summary":"one sentence about the gym this week","people":[{"id":"member id","name":"...","reason":"...","action":"..."}]}',
     temperature: 0.3,

@@ -182,8 +182,9 @@ export default function Home() {
                 walkingAid: o?.mobility_aid !== 'none' ? o?.mobility_aid : null,
                 painLastSession: o?.pain_last ?? null,
                 sessionsLeftInPack: o?.has_active_pack ? o.sessions_left : null,
-                emsCleared: o?.ems_cleared,
-                flags: m?.flags.map((f) => f.label) ?? [],
+                // EMS clearance only matters in an EMS session; elsewhere it misleads the model into EMS advice.
+                ...(s.kind === 'ems' ? { emsCleared: o?.ems_cleared ?? false } : {}),
+                flags: m?.flags.filter((f) => s.kind === 'ems' || f.id !== 'ems').map((f) => f.label) ?? [],
               };
             }),
         })),
@@ -193,7 +194,7 @@ export default function Home() {
 
   const studioPulse = () => {
     if (!month || !week) return;
-    const cells = month.grid.filter((g) => g.places > 0).map((g) => ({ when: `${WEEKDAY[g.weekday]} ${hourLabel(g.hour)}`, fillPct: pct(g.taken, g.places), places: g.places }));
+    const cells = month.grid.filter((g) => g.places > 0).map((g) => ({ when: `${WEEKDAY[g.weekday]} ${hourLabel(g.hour)}`, fillPct: pct(g.taken, g.places), placesOver28Days: g.places }));
     const sorted = [...cells].sort((a, b) => a.fillPct - b.fillPct);
     return ask<NonNullable<typeof pulse>>(
       'pulse',
@@ -202,8 +203,8 @@ export default function Home() {
         stats: {
           last28Days: { sessions: month.sessions, places: month.places, booked: month.taken, attended: month.attended, attendancePct: pct(month.attended, month.due), noShows: month.no_show, lateCancels: month.late_cancel, waitlisted: month.waitlist },
           thisWeek: { places: week.places, booked: week.taken, fillPct: pct(week.taken, week.places), waitlisted: week.waitlist },
-          emptiestTimes: sorted.slice(0, 5),
-          fullestTimes: sorted.slice(-5).reverse(),
+          emptiestBatchTimesLast28Days: sorted.slice(0, 5),
+          fullestBatchTimesLast28Days: sorted.slice(-5).reverse(),
           programmes: month.by_offering.map((o) => ({ name: o.name, sessions: o.sessions, fillPct: pct(o.taken, o.places), attended: o.attended, noShows: o.no_show })),
           trainers: month.by_trainer.map((t) => ({ name: t.name, sessions: t.sessions, attended: t.attended })),
           studios: month.by_studio.map((s) => ({ name: s.name, fillPct: pct(s.taken, s.places), attended: s.attended })),

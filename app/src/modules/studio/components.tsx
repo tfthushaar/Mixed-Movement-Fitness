@@ -128,13 +128,15 @@ export function AssessmentsCard({ index }: { index: number }) {
             <Text variant="subhead" weight="semibold" tabular>
               {`${latest.scores[k].toFixed(digits)} ${def?.unit ?? ''}`.trim()}
             </Text>
-            {c && c.good != null && c.delta !== 0 && <Icon name={c.good ? 'arrowUp' : 'arrowDown'} size={14} color={colors.text} />}
+            {c && c.delta !== 0 && (
+              <Icon name={c.delta > 0 ? 'arrowUp' : 'arrowDown'} size={14} color={c.good == null ? colors.textSecondary : c.good ? colors.success : colors.danger} />
+            )}
           </View>
         );
       })}
       {sameKind.length > 1 && (
         <Text variant="caption" tone="secondary" style={{ marginTop: SPACE.sm }}>
-          {`Since your first assessment on ${new Date(`${first.taken_on}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Arrows show better or worse.`}
+          {`Since your first assessment on ${new Date(`${first.taken_on}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Green is better, red is worse.`}
         </Text>
       )}
     </Card>
