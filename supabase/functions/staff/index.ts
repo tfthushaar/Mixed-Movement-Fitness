@@ -23,11 +23,10 @@ async function mayManage(db: SupabaseClient, me: Caller, person: Awaited<ReturnT
   return link?.trainer_id === me.id;
 }
 
-/** What a gym's coaches wrote to a member goes when the member leaves the gym. */
+/** What the gym held about a member goes when they leave it. The list lives in one place: the database. */
 async function forgetCoaching(db: SupabaseClient, memberId: string) {
-  for (const table of ['messages', 'checkins', 'coach_targets', 'trainer_notes', 'programs', 'post_rsvps']) {
-    await db.from(table).delete().eq('member_id', memberId);
-  }
+  const { error } = await db.rpc('forget_coaching', { member: memberId });
+  if (error) throw error;
 }
 
 async function trainerCode(db: SupabaseClient, gymId: string, username: string) {

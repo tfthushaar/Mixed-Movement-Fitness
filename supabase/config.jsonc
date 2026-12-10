@@ -453,7 +453,9 @@
   // Joining a gym and registering one happen before anyone has an account, so no token is checked.
   "functions": {
     "join": { "verify_jwt": false },
-    "register-gym": { "verify_jwt": false }
+    "register-gym": { "verify_jwt": false },
+    "demo": { "verify_jwt": false },
+    "trial": { "verify_jwt": false }
   },
   "edge_runtime": {
     "enabled": true,
