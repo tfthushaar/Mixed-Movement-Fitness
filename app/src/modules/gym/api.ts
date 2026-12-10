@@ -100,6 +100,13 @@ export async function signIn(email: string, password: string): Promise<Session> 
   return next;
 }
 
+/** Starts a sign-in from tokens the server issued (the one-tap demo). */
+export async function adoptSession(data: { access_token: string; refresh_token: string; expires_in: number; user: { id: string; email?: string } }): Promise<Session> {
+  const next = sessionFrom(data);
+  await saveSession(next);
+  return next;
+}
+
 let refreshing: Promise<Session | null> | null = null;
 
 /** A valid access token, refreshed when it is about to expire. Null when signed out. */

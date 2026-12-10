@@ -167,6 +167,8 @@ function RootStack() {
           <Stack.Screen name="gym" />
         </Stack.Protected>
         <Stack.Screen name="join/[code]" options={{ animation: 'fade' }} />
+        <Stack.Screen name="demo" options={{ animation: 'fade' }} />
+        <Stack.Screen name="trial/[code]" options={{ animation: 'fade' }} />
       </Stack>
       </NavigationTheme>
       <ToastHost />

@@ -14,6 +14,8 @@ import { useQuery } from '../../core/db/useQuery';
 import { useLayout } from '../../core/store/layouts';
 import { Columns, useScreenSize } from '../../ui/responsive';
 import { RanksSection } from '../../modules/ranks/RanksSummary';
+import { AssessmentsCard } from '../../modules/studio/components';
+import { useInGym } from '../../modules/gym/store';
 import { useFeature, useSettings } from '../../core/store/settings';
 import { useTheme } from '../../core/theme/ThemeProvider';
 import { SPACE } from '../../core/theme/typography';
@@ -123,6 +125,8 @@ export default function Progress() {
   const predictionsOn = useFeature('predictions');
   const foodOn = useFeature('food');
   const milestonesOn = useFeature('milestones');
+  const assessmentsOn = useFeature('assessments');
+  const inGym = useInGym();
   const measurementsOn = useFeature('measurements');
   const bodyCompOn = useFeature('body_comp');
   const bodyOn = measurementsOn || bodyCompOn;
@@ -250,6 +254,7 @@ export default function Progress() {
           </View>
         </Card>
       ) : null,
+    assessments: inGym && assessmentsOn ? <AssessmentsCard index={0} /> : null,
     ranks: <RanksSection />,
     body:
       phase || milestonesOn || bodyOn || photosOn ? (

@@ -23,6 +23,8 @@ export interface GymInfo {
   /** App features the gym starts its members with. */
   modules: string[] | null;
   privacyContact: string | null;
+  /** Hours before a session after which cancelling uses a session from the pack. */
+  cancelHours?: number;
 }
 
 /** A gym opened from a link, before the person has joined or signed in. */

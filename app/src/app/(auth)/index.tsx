@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { SPACE } from '../../core/theme/typography';
 import { gymCloud } from '../../modules/gym/api';
 import { GymMark } from '../../modules/gym/components';
 import { useGym } from '../../modules/gym/store';
+import { lookUpCode } from '../../modules/gym/sync';
 import { Button } from '../../ui/Button';
 import { enterUp } from '../../ui/motion';
 import { Text } from '../../ui/Text';
@@ -26,6 +27,13 @@ export default function Welcome() {
   const setSettings = useSettings((s) => s.set);
   const pending = useGym((s) => s.pending);
   const [restoring, setRestoring] = useState(false);
+
+  // The studio's own app opens on the studio, ready to join or sign in.
+  useEffect(() => {
+    const code = process.env.EXPO_PUBLIC_GYM_CODE;
+    if (pending || !code || !gymCloud) return;
+    lookUpCode(code).then((g) => g && !useGym.getState().pending && useGym.getState().set({ pending: g }), () => {});
+  }, [pending]);
 
   const fromFile = async () => {
     setRestoring(true);

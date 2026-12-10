@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { addWater } from '../../core/db/repo';
-import { useHiddenTabs, useLayout } from '../../core/store/layouts';
+import { useHiddenTabs, useLayout, type TabName } from '../../core/store/layouts';
 import { useSettings } from '../../core/store/settings';
 import { dateKey } from '../../lib/dates';
 import { activeWorkout, startWorkout } from '../../modules/workouts/repo';
@@ -25,6 +25,13 @@ import { useGym } from '../../modules/gym/store';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
+/** Hidden tabs, plus Book until the person is in a gym. */
+function useTabsHidden(): TabName[] {
+  const hidden = useTabsHidden();
+  const inGym = useGym((s) => s.account != null && s.gym != null);
+  return inGym || hidden.includes('book') ? hidden : [...hidden, 'book'];
+}
+
 /**
  * Tab switch without the dip: the new tab (drawn on top) fades in over the old one, which stays
  * solid underneath until it is covered, while both glide a little in the direction of travel.
@@ -43,6 +50,7 @@ const TAB_TRANSITION = {
 
 const TAB_ICONS: Record<string, IconName> = {
   index: 'home',
+  book: 'calendar',
   food: 'utensils',
   train: 'dumbbell',
   progress: 'chart',
@@ -112,7 +120,7 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const actions = quick.map((id) => ACTIONS[id]).filter(Boolean);
 
   // expo-router turns `href: null` into a hidden item style, so filter by name.
-  const hidden = useHiddenTabs();
+  const hidden = useTabsHidden();
   const routes = state.routes.filter((r) => !hidden.includes(r.name as never));
   const middle = Math.ceil(routes.length / 2);
   const focusedName = state.routes[state.index]?.name;
@@ -305,7 +313,7 @@ let startApplied = false;
 export default function TabsLayout() {
   const router = useRouter();
   const startTab = useSettings((s) => s.startTab);
-  const hidden = useHiddenTabs();
+  const hidden = useTabsHidden();
   const reduceMotion = useSettings((s) => s.reduceMotion);
   useEffect(() => {
     if (startApplied) return;
@@ -314,11 +322,13 @@ export default function TabsLayout() {
   }, [router, startTab, hidden]);
   const foodEnabled = !hidden.includes('food');
   const trainEnabled = !hidden.includes('train');
+  const bookEnabled = !hidden.includes('book');
   return (
     <>
       <AchievementWatcher />
       <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, ...(reduceMotion ? { animation: 'none' } : TAB_TRANSITION) }}>
         <Tabs.Screen name="index" options={{ title: 'Today' }} />
+        <Tabs.Screen name="book" options={{ title: 'Book', href: bookEnabled ? undefined : null }} />
         <Tabs.Screen name="food" options={{ title: 'Food', href: foodEnabled ? undefined : null }} />
         <Tabs.Screen name="train" options={{ title: 'Train', href: trainEnabled ? undefined : null }} />
         <Tabs.Screen name="progress" options={{ title: 'Progress' }} />

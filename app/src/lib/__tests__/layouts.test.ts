@@ -9,7 +9,7 @@ describe('layout order', () => {
 
   it('keeps the saved order and slots new sections after their neighbour', () => {
     const saved = ['weighins', 'chart', 'stats', 'body', 'health', 'calories'];
-    expect(orderedSections('progress', saved).map((s) => s.id)).toEqual(['weighins', 'chart', 'stats', 'ranks', 'body', 'health', 'calories']);
+    expect(orderedSections('progress', saved).map((s) => s.id)).toEqual(['assessments', 'weighins', 'chart', 'stats', 'ranks', 'body', 'health', 'calories']);
   });
 
   it('drops unknown ids', () => {

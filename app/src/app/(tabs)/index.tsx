@@ -20,6 +20,7 @@ import { listSupplements, setTaken, takenOn } from '../../modules/health/repo';
 import { RanksTodayCard } from '../../modules/ranks/RanksSummary';
 import { WatchTodayCard } from '../../modules/wearables/components';
 import { CoachTodayCard, GymTodayCard } from '../../modules/gym/components';
+import { NextSessionCard } from '../../modules/studio/components';
 import { useInGym } from '../../modules/gym/store';
 import { readinessFor, RECOVERY_TABLES } from '../../modules/recovery/repo';
 import { ElapsedText } from '../../modules/workouts/components';
@@ -80,6 +81,7 @@ export default function Today() {
   const healthOn = useFeature('health');
   const trainerOn = useFeature('trainer');
   const gymOn = useFeature('gym');
+  const bookingOn = useFeature('booking');
   const inGym = useInGym();
   const active = useQuery(['workouts'], activeWorkout);
   const lastWorkout = useQuery(['workouts', 'workout_sets'], () => listWorkouts(1)[0] ?? null);
@@ -257,6 +259,7 @@ export default function Today() {
         </Card>
     ) : null,
     // Only when they'll show, so empty cards don't take a column's place on wide screens.
+    session: inGym && bookingOn ? <NextSessionCard index={idx('session')} /> : null,
     coach: inGym && trainerOn ? <CoachTodayCard index={idx('coach')} /> : null,
     gym: inGym && gymOn ? <GymTodayCard index={idx('gym')} /> : null,
     ranks: <RanksTodayCard index={idx('ranks')} />,

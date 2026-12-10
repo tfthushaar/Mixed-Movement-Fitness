@@ -14,11 +14,11 @@ docs/       This guide and the README's screenshots
 
 | | Production | Vercel project | Root |
 |---|---|---|---|
-| Member app | https://metakai-train.vercel.app | `metakai-train` | `app/` |
-| Dashboard | https://metakai-coach.vercel.app | `metakai-coach` | `coach/` |
+| Member app | https://mixed-movement-fitness.vercel.app | `mixed-movement-fitness` | `app/` |
+| Dashboard | https://mmf-studio.vercel.app | `mmf-studio` | `coach/` |
 | Backend | Supabase project `metakai-trainer` (`ifveqsscwlvixyybpgbm`), Mumbai | | `supabase/` |
 
-Pushing to `main` deploys both apps. Each Vercel project builds only when its own folder changed since its last deployment (`ignoreCommand` in its `vercel.json`, comparing with `VERCEL_GIT_PREVIOUS_SHA`).
+Pushing to `main` deploys both apps. The demo is at https://mmf-studio.vercel.app/#/demo (owner and trainer) and https://mixed-movement-fitness.vercel.app/demo (member); the demo gym's join code is `mmf-demo` and it resets on the first visit each day (`supabase/functions/demo`). Each Vercel project builds only when its own folder changed since its last deployment (`ignoreCommand` in its `vercel.json`, comparing with `VERCEL_GIT_PREVIOUS_SHA`).
 
 ## Architecture
 

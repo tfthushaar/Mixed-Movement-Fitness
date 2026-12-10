@@ -20,6 +20,7 @@ export const LAYOUTS: Record<LayoutScreen, { title: string; description: string;
     title: 'Today',
     description: 'Cards on the Today screen.',
     sections: [
+      { id: 'session', name: 'Your next session', module: 'booking' },
       { id: 'coach', name: 'Your coach', module: 'trainer' },
       { id: 'gym', name: 'Gym news', module: 'gym' },
       { id: 'macros', name: 'Calories & macros', module: 'food' },
@@ -52,6 +53,7 @@ export const LAYOUTS: Record<LayoutScreen, { title: string; description: string;
     title: 'Progress',
     description: 'Sections on the Progress tab.',
     sections: [
+      { id: 'assessments', name: 'Assessments', module: 'assessments' },
       { id: 'chart', name: 'Weight chart' },
       { id: 'stats', name: 'Weight stats' },
       { id: 'ranks', name: 'Ranks & achievements', anyModule: ['rank_physique', 'rank_run', 'achievements'] },
@@ -136,13 +138,16 @@ export function useScreenAvailable(screen: LayoutScreen): boolean {
   return LAYOUTS[screen].sections.some((s) => featureOn(s, modules));
 }
 
-export type TabName = 'index' | 'food' | 'train' | 'progress' | 'you';
+export type TabName = 'index' | 'book' | 'food' | 'train' | 'progress' | 'you';
 
 /** Tabs with nothing to show leave the tab bar. */
 export function useHiddenTabs(): TabName[] {
   const foodOn = useSettings((s) => s.enabledModules.includes('food'));
+  const bookOn = useSettings((s) => s.enabledModules.includes('booking'));
   const trainOn = useLayout('train').length > 0;
   const hidden: TabName[] = [];
+  // Booking also needs a gym; the tab bar adds that rule (useTabsHidden), keeping this module free of the gym store.
+  if (!bookOn) hidden.push('book');
   if (!foodOn) hidden.push('food');
   if (!trainOn) hidden.push('train');
   return hidden;

@@ -8,7 +8,7 @@ import { MODULES, withDependencies, type ModuleId } from '../../core/features/re
 import { useSettings } from '../../core/store/settings';
 import { uploads, type ShareCategory } from '../../lib/gymShare';
 import { allExercises } from '../workouts/repo';
-import { currentSession, fn, GymError, rest, rpc, signIn, signInName, signOut, whenSignedOut, write, type Session } from './api';
+import { adoptSession, currentSession, fn, GymError, rest, rpc, signIn, signInName, signOut, whenSignedOut, write, type Session } from './api';
 import { buildSummary } from './summary';
 import { DEFAULT_PREFS, useGym, type Coach, type CoachTargets, type GymBrand, type GymInfo, type MemberPrefs, type PendingGym } from './store';
 
@@ -133,7 +133,7 @@ interface GymRow {
   city: string | null;
   join_code: string;
   branding: GymBrand | null;
-  features: { modules?: string[] } | null;
+  features: { modules?: string[]; booking?: { cancelHours?: number } } | null;
   privacy_contact: string | null;
 }
 
@@ -145,6 +145,7 @@ export const gymInfo = (g: GymRow): GymInfo => ({
   branding: g.branding ?? {},
   modules: Array.isArray(g.features?.modules) ? g.features!.modules : null,
   privacyContact: g.privacy_contact,
+  cancelHours: typeof g.features?.booking?.cancelHours === 'number' ? g.features.booking.cancelHours : 24,
 });
 
 /** Who the member is at the gym, the gym itself, its coaches and the member's choices. */
@@ -426,6 +427,19 @@ export async function joinGym(input: { code: string; name: string; identifier: s
   );
   const session = await signIn(res.email, input.password);
   await afterSignIn(session, pending ?? (await lookUpCode(input.code)));
+}
+
+/** The one-tap demo: signs in as the demo member and opens the gym the way a new member would see it. */
+export async function enterDemo() {
+  const res = await fn<{ code: string; session: Parameters<typeof adoptSession>[0] }>('demo', { action: 'enter', role: 'member' }, true);
+  const session = await adoptSession(res.session);
+  try {
+    await afterSignIn(session, await lookUpCode(res.code));
+  } catch (e) {
+    await signOut();
+    useGym.getState().reset();
+    throw e;
+  }
 }
 
 export async function signInMember(identifier: string, password: string) {

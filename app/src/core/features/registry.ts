@@ -21,7 +21,9 @@ export type ModuleId =
   | 'coach'
   | 'trainer'
   | 'gym'
-  | 'wearables';
+  | 'wearables'
+  | 'booking'
+  | 'assessments';
 
 export type ModuleGroup = 'Nutrition' | 'Body' | 'Training' | 'Lifestyle' | 'Motivation' | 'Coaching' | 'Devices';
 
@@ -218,6 +220,24 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     id: 'gym',
     name: 'Gym feed',
     description: 'News, events, competitions and leaderboards from your gym.',
+    group: 'Coaching',
+    requires: [],
+    permissions: [],
+    status: 'available',
+  },
+  booking: {
+    id: 'booking',
+    name: 'Book sessions',
+    description: 'Book your gym’s sessions, join waitlists and see what’s left in your pack, when you’ve joined a gym.',
+    group: 'Coaching',
+    requires: [],
+    permissions: [],
+    status: 'available',
+  },
+  assessments: {
+    id: 'assessments',
+    name: 'Assessments',
+    description: 'Your coach’s assessments and what changed since your first one.',
     group: 'Coaching',
     requires: [],
     permissions: [],
